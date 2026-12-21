@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1 — unreleased
+
+### Fixed
+- Signed records in signature version `predge-attest-v2` now verify. The API has signed
+  with it since 26 November 2026, so 0.3.0 reports `valid: false` for every current
+  record, in `predge_verify_record` and in the `verification` field of the other tools.
+  The records themselves were fine.
+- The version is read from the envelope and enforced: a v1 signature never passes as v2
+  or the reverse, and an unknown version fails.
+- A record signed by a key the registry lists as `retired` verifies again (0.3.0 accepted
+  `active` keys only). A `revoked` key still fails, with the revocation date in the detail.
+
 ## 0.3.0 — 2026-10-20
 
 ### Added

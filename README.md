@@ -122,7 +122,7 @@ integration guide (ElizaOS, Claude, raw x402 for non-MCP stacks, spend caps): **
 | `predge_verdict_report` | **free**, needs `PREDGE_KEY` | `GET /v1/verdicts/report`: signed monthly dispute-handling report for the verdicts your key requested (counts, refund recommendations, reason codes, time to verdict, verdict ids). Params: `month` (YYYY-MM), `merchant_id`, `limit`, `cursor`, `sample` |
 | `predge_key_status` | **free**, needs `PREDGE_KEY` | `GET /v1/me`: your key's plan, quota and pilot expiry |
 | `predge_desk_config` | **free**, needs a Desk key | `GET /v1/desk/config`: watched wallets, alert targets (webhook, Telegram), plan status |
-| `predge_verify_record` | **free** | Offline check of any Predge signed record (`predge-attest-v1`): `C(payload) == canonical`, `sha256(canonical) == content_hash`, ed25519 signature, `envelope_signature`, and signer listed active in [`predge-keys.json`](https://api.predge.io/.well-known/predge-keys.json). Param: `record` (JSON string) |
+| `predge_verify_record` | **free** | Offline check of any Predge signed record (`predge-attest-v1` or `predge-attest-v2`): `C(payload) == canonical`, `sha256(canonical) == content_hash`, ed25519 signature, `envelope_signature`, and signer listed active or retired, not revoked, in [`predge-keys.json`](https://api.predge.io/.well-known/predge-keys.json). Param: `record` (JSON string) |
 | `predge_whales_latest` | ~$0.005 | Latest whale trades ≥$10k (15-min delay). Param: `limit` (1-100) |
 | `predge_whale_market` | ~$0.01 | 7-day whale activity for one market. Param: `condition_id` |
 | `predge_signals_daily` | ~$0.02 | 24h digest: top markets, net flow, largest bets |
@@ -154,9 +154,14 @@ Every Predge signed record carries an `attestation` envelope. The rule is publis
 [data.predge.io/canonicalization.md](https://data.predge.io/canonicalization.md):
 `canonical` is the payload as JSON with keys sorted at every level and no whitespace;
 `content_hash = sha256(canonical)`; `signature` is ed25519 over the UTF-8 bytes of
-`canonical`; the signer must be an active key in
-`https://api.predge.io/.well-known/predge-keys.json` (current attestation kid `3b6551a6439b9bda`; `13fa3d18a369e6c7` was revoked on 21 Oct 2026).
+`canonical` when the envelope `version` is `predge-attest-v1`, or of `predge-attest-v2`, a
+newline and the hex sha256 of `canonical` when it is `predge-attest-v2` (what the API signs
+with today). The signer must be listed in `https://api.predge.io/.well-known/predge-keys.json`
+and not revoked: current attestation kid `998912866a4361a5`; `3b6551a6439b9bda` is retired and
+the records it signed stay valid; `13fa3d18a369e6c7` was revoked on 21 Oct 2026.
 `src/verify.ts` implements this with `node:crypto` only.
+
+**Old signing key.** The test record `test/fixtures/settlement-risk.json` was signed by Predge key `13fa3d18a369e6c7`. That key was revoked on 21 October 2026 (reason in the [key registry](https://api.predge.io/.well-known/predge-keys.json): Railway environment variable breach). It is kept unchanged as history. A current verifier rejects it.
 
 ## Config (env)
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canonicalJson, extractEnvelope, verifyEnvelope, type PredgeKey } from "../src/verify.js";
+import { canonicalJson, extractEnvelope, sha256Hex, verifyEnvelope, type PredgeKey } from "../src/verify.js";
 
 // A real GET /v1/settlement-risk/{market} response from api.predge.io (2026-10-14).
 const RECORD = JSON.parse(readFileSync(new URL("./fixtures/settlement-risk.json", import.meta.url), "utf8"));
@@ -73,4 +73,54 @@ test("signer not in the key set fails", () => {
 
 test("non-record input is rejected", () => {
   assert.throws(() => extractEnvelope({ hello: "world" }), /no signed envelope/);
+});
+
+// ---- predge-attest-v2, the published key set (api.predge.io/.well-known/predge-keys.json, 2026-12-21) ----
+const fx = (f: string) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8"));
+const V2 = fx("settlement-risk-v2.json"); // GET /v1/settlement-risk/2169995, 2026-12-21
+const V1_RETIRED = fx("settlement-risk-v1-retired-key.json"); // signed 2026-10-22 by kid 3b6551a6439b9bda
+const REGISTRY = fx("predge-keys.json").keys as PredgeKey[];
+const failed = (r: ReturnType<typeof verifyEnvelope>) => r.checks.filter((c) => c.pass === false).map((c) => c.name);
+const verifyWith = (env: Record<string, unknown>) => verifyEnvelope(extractEnvelope({ attestation: env }), REGISTRY);
+
+test("v2: live record verifies against the published key set", () => {
+  assert.equal(V2.attestation.version, "predge-attest-v2");
+  const r = verifyEnvelope(extractEnvelope(V2), REGISTRY);
+  assert.equal(r.valid, true, JSON.stringify(r.checks));
+  assert.equal(r.kid, "998912866a4361a5");
+  assert.ok(r.checks.every((c) => c.pass === true));
+});
+
+test("v1: a record signed by the now retired key still verifies", () => {
+  const r = verifyEnvelope(extractEnvelope(V1_RETIRED), REGISTRY);
+  assert.equal(r.valid, true, JSON.stringify(r.checks));
+  assert.match(r.checks.find((c) => c.name === "key_in_predge_key_set")!.detail!, /retired/);
+});
+
+test("revoked key: a valid signature is still rejected", () => {
+  const r = verifyEnvelope(extractEnvelope(RECORD), REGISTRY);
+  assert.equal(check(r, "signature"), true);
+  assert.deepEqual(failed(r), ["key_in_predge_key_set"]);
+  assert.match(r.checks.find((c) => c.name === "key_in_predge_key_set")!.detail!, /revoked on 2026-10-21/);
+});
+
+test("version is enforced: v1 and v2 never pass as each other, unknown versions fail", () => {
+  for (const version of ["predge-attest-v1", undefined, "predge-attest-v3", "", null]) {
+    assert.deepEqual(failed(verifyWith({ ...V2.attestation, version })), ["signature", "envelope_signature"], String(version));
+  }
+  assert.deepEqual(failed(verifyWith({ ...V1_RETIRED.attestation, version: "predge-attest-v2" })), ["signature", "envelope_signature"]);
+});
+
+test("v2: tampered payload fails, also with canonical and content_hash re-synced", () => {
+  const a = clone(V2.attestation);
+  a.payload.dispute_count = "0";
+  assert.deepEqual(failed(verifyWith(a)), ["payload_rebuilds_canonical", "envelope_signature"]);
+  a.canonical = canonicalJson(a.payload);
+  a.content_hash = sha256Hex(a.canonical);
+  assert.deepEqual(failed(verifyWith(a)), ["signature", "envelope_signature"]);
+});
+
+test("v2: signer missing from the key set fails", () => {
+  const r = verifyEnvelope(extractEnvelope(V2), REGISTRY.filter((k) => k.kid !== "998912866a4361a5"));
+  assert.deepEqual(failed(r), ["key_in_predge_key_set"]);
 });
