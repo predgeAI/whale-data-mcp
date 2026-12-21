@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 — unreleased
+## 0.3.1 — 2026-12-21
 
 ### Fixed
 - Signed records in signature version `predge-attest-v2` now verify. The API has signed
