@@ -480,7 +480,7 @@ export function buildServer(): McpServer {
         "segment_dispute_rate statistic and a settlement_estimate_available flag. The settlement_estimate " +
         "itself is NOT in this free record: it is sold by predge_settlement_estimate " +
         "(GET /v1/settlement-risk/:market/estimate, ~$0.02). The record is ed25519-signed " +
-        "(predge-attest-v1); this tool re-checks the signature, content hash and signer key and returns " +
+        "(predge-attest-v1 or v2); this tool re-checks the signature, content hash and signer key and returns " +
         "the result under `verification`. A dispute blocks a proposal; it does not by itself change the " +
         "outcome. 404 unknown_market and 422 unsupported_* are NOT 'no risk' answers. Rate limit 60/min per IP. " +
         "Param: market (condition id 0x+64 hex, numeric market id, or slug).",
@@ -529,9 +529,9 @@ export function buildServer(): McpServer {
     {
       title: "Verify a Predge signed record (free, offline)",
       description:
-        "FREE. Checks a Predge signed record (predge-attest-v1) without trusting the API: payload " +
-        "re-canonicalises to `canonical`, sha256(canonical) == content_hash, ed25519 signature over " +
-        "canonical, envelope_signature when present, and that public_key is an active key in " +
+        "FREE. Checks a Predge signed record (predge-attest-v1 or v2) without trusting the API: payload " +
+        "re-canonicalises to `canonical`, sha256(canonical) == content_hash, ed25519 signature " +
+        "for the record's version, envelope_signature when present, and that public_key is an active or retired (not revoked) key in " +
         "api.predge.io/.well-known/predge-keys.json (the only network call; it is cached). Works on " +
         "responses from predge_settlement_risk, predge_attest, predge_sports_attest, " +
         "predge_verdict, predge_get_verdict, or a bare `attestation` envelope. Param: record (the JSON, as a string).",
