@@ -1,5 +1,7 @@
 # @predge/whale-data-mcp
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-predgeai-whale-data-mcp-ea3b316d/badge.svg)](https://www.tensorblock.co/mcp/servers/github-predgeai-whale-data-mcp-ea3b316d)
+
 MCP server that exposes the **Predge** API at `https://api.predge.io`
 (signed delivery verdicts for AI-agent payments, Polymarket whale trades,
 smart-money signals, signed attestations, and free signed UMA settlement risk)
